@@ -1,0 +1,28 @@
+# Compiled binaries
+main
+*.o
+*.obj
+*.out
+*.exe
+*.app
+a.out
+
+# Debug symbols
+*.dSYM/
+*.su
+*.idb
+*.pdb
+
+# VS Code Code Runner
+tempCodeRunnerFile.cpp
+
+# Build directories
+build/
+cmake-build-*/
+
+# macOS
+.DS_Store
+
+# Editor / IDE
+.vscode/
+.idea/
