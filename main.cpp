@@ -82,7 +82,7 @@ int main(){
     std::cout << "input target port range (start, end): ";
     std::cin >> port_start >> port_end;
 
-    int port_chunk_size = 100;
+    int port_chunk_size = 10;
     int total_cnt = 0;
     std::vector<int> scanned;
     std::vector<std::thread> threads;
