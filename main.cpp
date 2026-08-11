@@ -14,17 +14,31 @@
 #include <mutex>
 #include <cstring>
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 
 std::mutex mtx;
 
-void scan_port(int start, int end, struct addrinfo *servinfo, std::vector<int>&scanned){
-    for(int port=start; port<=end; ++port){
-        int sock = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
+const int THREAD_MAX = 64;
+const int RETRY_DELAY_MS = 10;
+std::atomic<int> nxt_port;
 
-        if(sock < 0){
-            perror("socket");
-            return;
+void scan_worker(int end, struct addrinfo *servinfo, std::vector<int>&scanned){
+    while(true){
+        int port = nxt_port.fetch_add(1);
+        if(port > end) break;
+
+        int sock = -1;
+        while((sock = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol)) < 0){
+
+            if(errno != ENOBUFS && errno != EMFILE){
+                perror("socket");
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(RETRY_DELAY_MS));
         }
+
+        if(sock < 0) continue;
 
         fcntl(sock, F_SETFL, O_NONBLOCK);
 
@@ -82,13 +96,14 @@ int main(){
     std::cout << "input target port range (start, end): ";
     std::cin >> port_start >> port_end;
 
-    int port_chunk_size = 10;
     int total_cnt = 0;
     std::vector<int> scanned;
     std::vector<std::thread> threads;
 
-    for(int port = port_start; port<=port_end; port+=port_chunk_size){
-        threads.emplace_back(scan_port, port, std::min(port+port_chunk_size-1, port_end), servinfo, std::ref(scanned));
+    nxt_port = port_start;
+
+    for(int i=0; i<THREAD_MAX; ++i){
+        threads.emplace_back(scan_worker, port_end, servinfo, std::ref(scanned));
     }
 
     for(std::thread& t:threads){
